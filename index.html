@@ -136,7 +136,6 @@ th{background:var(--sogan);color:var(--paper)}
 </div>
 <div id="toast" class="hide"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const TK = 'nasab_token';
@@ -228,20 +227,72 @@ function renderTree() {
   const h = document.querySelector('.nd.hit'); if (h) h.scrollIntoView({ block: 'center', inline: 'center' });
 }
 $('clr').onclick = () => { hl.clear(); renderTree(); };
-async function snap() {
-  const el = $('tree'); toast('Menyiapkan gambar…');
-  return html2canvas(el, { scale: 2, backgroundColor: '#f3e9d2', width: el.scrollWidth, height: el.scrollHeight, windowWidth: el.scrollWidth + 50 });
+const NW = 190, NH = 64, GX = 22, GY = 46, PAD = 40, TOP = 90, FF = '"Spectral", Georgia, serif';
+function wrapText(ctx, t, maxW, maxLines) {
+  const lines = []; let cur = '';
+  for (const w of t.split(' ')) {
+    const test = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test;
+  }
+  lines.push(cur);
+  if (lines.length > maxLines) {
+    lines.length = maxLines; let l = lines[maxLines - 1];
+    while (ctx.measureText(l + '…').width > maxW && l.length > 1) l = l.slice(0, -1);
+    lines[maxLines - 1] = l + '…';
+  }
+  return lines;
+}
+async function buildCanvas() {
+  try { await Promise.all([document.fonts.load('600 15px Spectral'), document.fonts.load('italic 13px Spectral'), document.fonts.load('28px "IM Fell DW Pica"')]); await document.fonts.ready; } catch {}
+  const seen = new Set(), all = [];
+  const lay = (m, d) => {
+    seen.add(m.id);
+    const ch = []; for (const k of kids[m.id] || []) if (!seen.has(k.id)) ch.push(lay(k, d + 1));
+    const sum = ch.reduce((a, c) => a + c.w, 0) + GX * Math.max(0, ch.length - 1);
+    const n = { m, d, ch, sum, w: Math.max(NW, sum) }; all.push(n); return n;
+  };
+  const roots = M.filter(m => m.parent === null).sort((a, b) => (b.is_root - a.is_root) || a.id - b.id).map(r => lay(r, 0));
+  const place = (n, x0) => { n.cx = x0 + n.w / 2; let x = x0 + (n.w - n.sum) / 2; n.ch.forEach(c => { place(c, x); x += c.w + GX; }); };
+  let x = PAD; roots.forEach(r => { place(r, x); x += r.w + GX * 2; });
+  const W = Math.max(x - GX * 2 + PAD, 600), maxD = Math.max(...all.map(n => n.d)), H = TOP + (maxD + 1) * NH + maxD * GY + PAD;
+  const sc = Math.min(2, 14000 / W, 14000 / H), c = document.createElement('canvas');
+  c.width = Math.round(W * sc); c.height = Math.round(H * sc);
+  const g = c.getContext('2d'); g.scale(sc, sc);
+  g.fillStyle = '#f3e9d2'; g.fillRect(0, 0, W, H);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#8b1e2d';
+  g.font = '30px "IM Fell DW Pica", Georgia, serif'; g.fillText('Silsilah Nasab Keluarga Besar Dipo Hastono', W / 2, 42);
+  g.strokeStyle = '#c9a227'; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2 - 160, 68); g.lineTo(W / 2 + 160, 68); g.stroke();
+  const Y = n => TOP + n.d * (NH + GY);
+  g.strokeStyle = '#8a6a3b'; g.lineWidth = 2;
+  all.forEach(n => {
+    if (!n.ch.length) return;
+    const py = Y(n) + NH, my = py + GY / 2; g.beginPath(); g.moveTo(n.cx, py); g.lineTo(n.cx, my);
+    g.moveTo(n.ch[0].cx, my); g.lineTo(n.ch[n.ch.length - 1].cx, my);
+    n.ch.forEach(k => { g.moveTo(k.cx, my); g.lineTo(k.cx, Y(k)); }); g.stroke();
+  });
+  all.forEach(n => {
+    const m = n.m, nx = n.cx - NW / 2, ny = Y(n), hit = hl.has(m.id);
+    g.beginPath(); g.roundRect ? g.roundRect(nx, ny, NW, NH, 6) : g.rect(nx, ny, NW, NH);
+    g.fillStyle = hit ? '#f6e4a4' : '#fbf5e4'; g.fill();
+    g.strokeStyle = (hit || m.is_root) ? '#8b1e2d' : '#6b3f1d'; g.lineWidth = (hit || m.is_root) ? 3 : 2; g.stroke();
+    g.font = '600 15px ' + FF; const nl = wrapText(g, m.nama, NW - 16, 2);
+    g.font = 'italic 13px ' + FF; const pl = m.pasangan ? wrapText(g, '♥ ' + m.pasangan, NW - 16, 1) : [];
+    const total = nl.length + pl.length, lh = 18; let ty = ny + NH / 2 - (total * lh) / 2 + lh / 2;
+    g.font = '600 15px ' + FF; g.fillStyle = '#1f3a5f'; nl.forEach(t => { g.fillText(t, n.cx, ty); ty += lh; });
+    g.font = 'italic 13px ' + FF; g.fillStyle = '#8b1e2d'; pl.forEach(t => { g.fillText(t, n.cx, ty); ty += lh; });
+  });
+  return { c, W, H };
 }
 $('djpg').onclick = async () => {
-  const c = await snap(), a = document.createElement('a');
+  if (!M.length) return toast('Belum ada data.');
+  toast('Menyiapkan gambar…'); const { c } = await buildCanvas(), a = document.createElement('a');
   a.href = c.toDataURL('image/jpeg', .95); a.download = 'nasab-dipo-hastono.jpg'; a.click();
 };
 $('dpdf').onclick = async () => {
-  const c = await snap(), w = c.width, h = c.height + 120, { jsPDF } = window.jspdf;
-  const pdf = new jsPDF({ orientation: w > h ? 'l' : 'p', unit: 'px', format: [w, h] });
-  pdf.setFont('times', 'bold'); pdf.setFontSize(Math.max(28, w / 40)); pdf.setTextColor(139, 30, 45);
-  pdf.text('Silsilah Nasab Keluarga Besar Dipo Hastono', w / 2, 70, { align: 'center' });
-  pdf.addImage(c.toDataURL('image/jpeg', .95), 'JPEG', 0, 120, w, c.height);
+  if (!M.length) return toast('Belum ada data.');
+  toast('Menyiapkan PDF…'); const { c, W, H } = await buildCanvas(), { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: W > H ? 'l' : 'p', unit: 'px', format: [W, H], hotfixes: ['px_scaling'] });
+  pdf.addImage(c.toDataURL('image/jpeg', .95), 'JPEG', 0, 0, W, H);
   pdf.save('nasab-dipo-hastono.pdf');
 };
 
