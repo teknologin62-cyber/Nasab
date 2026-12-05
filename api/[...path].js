@@ -11,7 +11,7 @@ module.exports = async (req, res) => {
   try {
     const q = req.query && req.query.path;
     const segs = Array.isArray(q) ? q : q ? [q] : new URL(req.url, 'http://x').pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
-    const [route, id] = segs;
+    const route = segs[0], id = (req.query && req.query.id) || segs[1];
     const method = req.method, b = req.body || {};
 
     /* ---- Login (akun admin pertama dibuat otomatis dari ADMIN_USER/ADMIN_PASS) ---- */
