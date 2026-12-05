@@ -9,8 +9,9 @@ const txt = v => (v == null ? '' : String(v)).trim() || null;
 module.exports = async (req, res) => {
   const send = (code, data) => res.status(code).json(data);
   try {
-    const path = new URL(req.url, 'http://x').pathname.replace(/^\/api\/?/, '');
-    const [route, id] = path.split('/').filter(Boolean);
+    const q = req.query && req.query.path;
+    const segs = Array.isArray(q) ? q : q ? [q] : new URL(req.url, 'http://x').pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean);
+    const [route, id] = segs;
     const method = req.method, b = req.body || {};
 
     /* ---- Login (akun admin pertama dibuat otomatis dari ADMIN_USER/ADMIN_PASS) ---- */
@@ -75,6 +76,6 @@ module.exports = async (req, res) => {
     return send(404, { error: 'Tidak ditemukan.' });
   } catch (e) {
     console.error(e);
-    return send(500, { error: 'Kesalahan server. Periksa pengaturan DATABASE_URL.' });
+    return send(500, { error: 'Kesalahan server: ' + (e.message || '') });
   }
 };
