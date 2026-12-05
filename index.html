@@ -143,7 +143,7 @@ async function api(path, method = 'GET', body) {
   const t = localStorage.getItem(TK);
   const r = await fetch('/api/' + path, { method, headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: 'Bearer ' + t } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Terjadi kesalahan');
+  if (!r.ok) throw new Error(d.error || ('Gagal (kode ' + r.status + ')'));
   return d;
 }
 const $ = id => document.getElementById(id);
@@ -311,8 +311,8 @@ $('save').onclick = async () => {
   toast('Tersimpan.'); resetForm(); await loadMembers();
 };
 $('rows').onclick = async e => {
-  const ed = e.target.dataset.e, del = e.target.dataset.d;
-  if (ed) { const m = byId[ed]; editId = m.id; $('f-nama').value = m.nama; $('f-pas').value = m.pasangan || ''; $('f-ayah').value = m.ayah || ''; $('f-ibu').value = m.ibu || ''; $('f-root').checked = m.is_root; $('ftitle').textContent = 'Ubah Anggota'; scrollTo({ top: 0, behavior: 'smooth' }); }
+  const bt = e.target.closest('button'); if (!bt) return; const ed = bt.dataset.e, del = bt.dataset.d;
+  if (ed) { const m = byId[ed]; if (!m) return toast('Data tidak ditemukan, muat ulang halaman.'); editId = m.id; $('f-nama').value = m.nama; $('f-pas').value = m.pasangan || ''; $('f-ayah').value = m.ayah || ''; $('f-ibu').value = m.ibu || ''; $('f-root').checked = m.is_root; $('ftitle').textContent = 'Ubah Anggota'; scrollTo({ top: 0, behavior: 'smooth' }); }
   if (del && confirm('Hapus “' + byId[del].nama + '”? Anak-anaknya akan menjadi belum terhubung.')) {
     try { await api('members/' + del, 'DELETE'); } catch (error) { return toast('Gagal menghapus: ' + error.message); }
     toast('Dihapus.'); loadMembers();
@@ -332,7 +332,7 @@ $('mk').onclick = async () => {
   toast('Akun dibuat. Berikan nama pengguna & kata sandi ke yang bersangkutan.'); $('nu').value = $('np').value = ''; loadUsers();
 };
 $('urows').onclick = async e => {
-  const id = e.target.dataset.u;
+  const bt = e.target.closest('button'); const id = bt && bt.dataset.u;
   if (id && confirm('Hapus akun ini?')) { let msg = 'Akun dihapus.'; try { await api('users/' + id, 'DELETE'); } catch (e) { msg = e.message; } toast(msg); loadUsers(); }
 };
 
