@@ -116,7 +116,7 @@ th{background:var(--sogan);color:var(--paper)}
     <label><input type="checkbox" id="f-root"> Ini leluhur paling puncak (tanpa ayah &amp; ibu)</label>
     <datalist id="names"></datalist>
     <button class="b" id="save">Simpan</button><button class="b alt" id="reset">Batal</button>
-    <p class="muted">Isi nama ayah/ibu persis seperti yang tertulis di data orang tuanya (nama atau nama pasangannya), agar anak tersambung ke pohon.</p>
+    <p class="muted">Isi nama ayah/ibu persis seperti yang tertulis di data orang tuanya (nama atau nama pasangannya), agar anak tersambung ke pohon. Nama ibu terisi otomatis setelah Anda memilih nama ayah dari daftar saran; tetap bisa diubah manual.</p>
    </div>
    <div class="card"><h2>Daftar Anggota</h2><div class="tw"><table><thead><tr><th>Nama</th><th>Pasangan</th><th>Ayah</th><th>Ibu</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></div>
   </section>
@@ -318,6 +318,14 @@ $('rows').onclick = async e => {
     toast('Dihapus.'); loadMembers();
   }
 };
+
+/* Isi nama ibu otomatis dari pasangan ayah */
+$('f-ayah').addEventListener('input', () => {
+  const v = norm($('f-ayah').value); if (!v) return;
+  const m = M.find(x => norm(x.nama) === v || norm(x.pasangan) === v); if (!m) return;
+  const spouse = norm(m.nama) === v ? m.pasangan : m.nama;
+  if (spouse) $('f-ibu').value = spouse;
+});
 
 /* ---------- Admin: pengguna ---------- */
 async function loadUsers() {
