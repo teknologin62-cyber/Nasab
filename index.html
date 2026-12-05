@@ -307,14 +307,14 @@ $('save').onclick = async () => {
   if (!r.nama) return toast('Nama lengkap wajib diisi.');
   if (!r.is_root && !r.ayah && !r.ibu) return toast('Isi nama ayah atau ibu, atau centang leluhur puncak.');
   if (r.is_root) { r.ayah = null; r.ibu = null; }
-  try { await (editId ? api('members/' + editId, 'PUT', r) : api('members', 'POST', r)); } catch (error) { return toast('Gagal menyimpan: ' + error.message); }
+  try { await (editId ? api('members?id=' + editId, 'PUT', r) : api('members', 'POST', r)); } catch (error) { return toast('Gagal menyimpan: ' + error.message); }
   toast('Tersimpan.'); resetForm(); await loadMembers();
 };
 $('rows').onclick = async e => {
   const bt = e.target.closest('button'); if (!bt) return; const ed = bt.dataset.e, del = bt.dataset.d;
   if (ed) { const m = byId[ed]; if (!m) return toast('Data tidak ditemukan, muat ulang halaman.'); editId = m.id; $('f-nama').value = m.nama; $('f-pas').value = m.pasangan || ''; $('f-ayah').value = m.ayah || ''; $('f-ibu').value = m.ibu || ''; $('f-root').checked = m.is_root; $('ftitle').textContent = 'Ubah Anggota'; scrollTo({ top: 0, behavior: 'smooth' }); }
   if (del && confirm('Hapus “' + byId[del].nama + '”? Anak-anaknya akan menjadi belum terhubung.')) {
-    try { await api('members/' + del, 'DELETE'); } catch (error) { return toast('Gagal menghapus: ' + error.message); }
+    try { await api('members?id=' + del, 'DELETE'); } catch (error) { return toast('Gagal menghapus: ' + error.message); }
     toast('Dihapus.'); loadMembers();
   }
 };
@@ -333,7 +333,7 @@ $('mk').onclick = async () => {
 };
 $('urows').onclick = async e => {
   const bt = e.target.closest('button'); const id = bt && bt.dataset.u;
-  if (id && confirm('Hapus akun ini?')) { let msg = 'Akun dihapus.'; try { await api('users/' + id, 'DELETE'); } catch (e) { msg = e.message; } toast(msg); loadUsers(); }
+  if (id && confirm('Hapus akun ini?')) { let msg = 'Akun dihapus.'; try { await api('users?id=' + id, 'DELETE'); } catch (e) { msg = e.message; } toast(msg); loadUsers(); }
 };
 
 boot();
